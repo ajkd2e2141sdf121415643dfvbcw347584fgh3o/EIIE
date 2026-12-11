@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classroom Quiz Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#0F3D3E;--bg2:#145254;--ink:#F7F5EF;--mut:#A9C5C2;--yel:#FFC93C;--cor:#FF6B5B;--sky:#5BC0EB;--grn:#9BC53D;--card:#F7F5EF;--cardink:#13302F}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Prompt',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+#app{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:2.4rem;font-weight:800;margin:.2em 0;line-height:1.15}
+h2{font-size:1.4rem;margin:.2em 0 .6em}
+.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);color:var(--cardink);border-radius:18px;padding:20px;margin:14px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:2px solid #cfd8d6;background:#fff;color:var(--cardink);margin:6px 0 12px}
+input:focus,button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+label{font-weight:500}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:13px 20px;cursor:pointer;background:var(--yel);color:#2a2200}
+button.alt{background:var(--bg2);color:var(--ink)}
+button.big{width:100%;font-size:1.1rem;padding:15px}
+button:disabled{opacity:.5;cursor:default}
+.av{font-size:1.8rem;width:52px;height:52px;border-radius:50%;border:3px solid transparent;background:#e7eeec;padding:0}
+.av.on{border-color:var(--cardink)}
+.sw{width:38px;height:38px;border-radius:50%;border:3px solid transparent;padding:0}
+.sw.on{border-color:var(--cardink)}
+.code{font-size:4rem;font-weight:800;letter-spacing:.15em;color:var(--yel);text-align:center;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:6px 12px;border-radius:999px;font-weight:500;color:#13302F}
+.bar{height:12px;border-radius:6px;background:var(--bg2);overflow:hidden;margin:8px 0 16px}
+.bar>i{display:block;height:100%;background:var(--yel);width:100%;transition:width .25s linear}
+.q{font-size:1.25rem;font-weight:500;margin:0 0 16px;line-height:1.5}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;background:#fff;color:var(--cardink);border:2px solid #cfd8d6;font-weight:500}
+.opt.pick{border-color:var(--sky);background:#e6f5fc}
+.opt.ok{border-color:var(--grn);background:#eaf5d3}
+.opt.no{border-color:var(--cor);background:#ffe3df}
+.meta{display:flex;justify-content:space-between;color:var(--mut);font-weight:500}
+.exp{background:#fff6d8;border-radius:12px;padding:12px 14px;margin-top:12px}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:20px 0}
+.pod{flex:1;max-width:200px;border-radius:16px 16px 0 0;text-align:center;padding:14px 6px;color:#13302F}
+.pod .e{font-size:2.6rem}.pod .n{font-weight:700;overflow-wrap:anywhere}
+.p1{background:var(--yel);height:230px}.p2{background:#d9e2e0;height:185px}.p3{background:#f0b27a;height:160px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 6px;text-align:left;border-bottom:1px solid #d5dfdd}
+td.n,th.n{text-align:right}
+.wrap{overflow-x:auto}
+.me td{background:#fff6d8;font-weight:700}
+.big-emoji{font-size:3.5rem;text-align:center}
+@media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ====== ตั้งค่า Supabase (แก้ 2 บรรทัดนี้) ======
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+const SUPABASE_KEY = 'YOUR-ANON-PUBLIC-KEY';
+const TIME_LIMIT = 30;
+
+const Q = [
+ {q:'ข้อใดไม่ใช่พื้นฐานในการจัดทำและพัฒนาหลักสูตร',o:['ปรัชญาการศึกษา','การเมือง การปกครอง','ภาษาและวรรณกรรม','วิทยาศาสตร์และเทคโนโลยี'],a:2,
+  e:'พื้นฐานสำคัญในการพัฒนาหลักสูตรหลัก ๆ ประกอบด้วย ปรัชญาการศึกษา จิตวิทยา สังคมและวัฒนธรรม เศรษฐกิจและการเมืองการปกครอง รวมถึงวิทยาศาสตร์และเทคโนโลยี ส่วนภาษาและวรรณกรรมเป็นเพียงเนื้อหาสาระหนึ่งที่บรรจุอยู่ในหลักสูตรเท่านั้น'},
+ {q:'ทฤษฎีหลักสูตรที่เน้นผู้เรียนเป็นศูนย์กลาง จัดประสบการณ์ให้ผู้เรียนได้ลงมือปฏิบัติจริง และปรับตัวเข้ากับความเปลี่ยนแปลงของสังคม มีพื้นฐานมาจากปรัชญาการศึกษาใด',o:['ปรัชญาสารัตถนิยม (Essentialism)','ปรัชญาพิพัฒนาการนิยม (Progressivism)','ปรัชญานิรันตรนิยม (Perennialism)','ปรัชญาสัจนิยม (Realism)'],a:1,
+  e:'ปรัชญาการศึกษาทำหน้าที่เป็น "เข็มทิศ" กำหนดจุดมุ่งหมายของหลักสูตร โดยปรัชญาพิพัฒนาการนิยม (Progressivism) เชื่อว่าการศึกษาคือชีวิต ไม่ใช่แค่การเตรียมตัวเพื่อชีวิต จึงเน้นผู้เรียนเป็นสำคัญและการเรียนรู้ผ่านประสบการณ์จริง'},
+ {q:'แนวคิดทางจิตวิทยาการเรียนรู้ที่เชื่อว่า "ผู้เรียนสามารถสร้างองค์ความรู้ได้ด้วยตนเอง โดยการเชื่อมโยงความรู้เดิมเข้ากับประสบการณ์ใหม่ ครูทำหน้าที่เพียงผู้ชี้แนะ (Facilitator)" สอดคล้องกับกลุ่มจิตวิทยาใดในการพัฒนาหลักสูตร',o:['กลุ่มพฤติกรรมนิยม (Behaviorism)','กลุ่มพุทธินิยม / ปัญญานิยม (Cognitivism / Constructivism)','กลุ่มจิตวิเคราะห์ (Psychoanalysis)','กลุ่มการวางเงื่อนไขแบบคลาสสิก (Classical Conditioning)'],a:1,
+  e:'จิตวิทยากลุ่มพุทธินิยมและทฤษฎีการสร้างความรู้ (Constructivism) ให้ความสำคัญกับกระบวนการคิดภายในสมอง การเชื่อมโยงความรู้เดิมกับความรู้ใหม่ และการค้นพบคำตอบด้วยตนเอง ซึ่งนำมาใช้กำหนดวิธีจัดกิจกรรมการเรียนรู้ในหลักสูตร'},
+ {q:'ในกระบวนการพัฒนาหลักสูตรสถานศึกษา ข้อใดคือความสำคัญของการเปิดโอกาสให้ชุมชน ผู้ปกครอง และท้องถิ่นเข้ามามีส่วนร่วม',o:['ทำให้การประเมินผลการเรียนรู้ง่ายขึ้น','เพิ่มจำนวนหน่วยการเรียนรู้ที่ต้องสอนให้มากขึ้น','ช่วยให้หลักสูตรสอดคล้องกับบริบท ปัญหา และวิถีชีวิตของชุมชน','ลดภาระงานด้านเอกสารของครูในการจัดทำหลักสูตร'],a:2,
+  e:'ปัจจัยด้านสังคมและวัฒนธรรมมุ่งเน้นให้หลักสูตรสอดคล้องกับบริบทสังคม ค่านิยม ภูมิปัญญาท้องถิ่น และแก้ไขปัญหาของสังคมในพื้นที่ เพื่อให้ผู้เรียนปรับตัวและอยู่ร่วมกับผู้อื่นได้อย่างมีความสุข'},
+ {q:'ในการพัฒนาหลักสูตรตามแนวคิดของ ราล์ฟ ไทเลอร์ (Ralph Tyler) และปัจจัยพื้นฐานด้านเศรษฐกิจและสังคม ข้อใดเป็นข้อมูลสำคัญที่ผู้พัฒนาหลักสูตรต้องนำมาวิเคราะห์เพื่อกำหนดทิศทางการผลิตกำลังคน',o:['การสำรวจอาชีพและความต้องการของตลาดแรงงานในชุมชนและประเทศ','การสำรวจความชอบส่วนตัวของผู้อำนวยการโรงเรียน','การจัดเรียงลำดับความยากง่ายของเนื้อหาวิชาคณิตศาสตร์','การคัดเลือกแบบเรียนที่ราคาถูกที่สุดเพื่อประหยัดงบประมาณ'],a:0,
+  e:'ปัจจัยด้านเศรษฐกิจ การเมือง และการปกครอง มีบทบาทสำคัญในการกำหนดกรอบนโยบายและทิศทางการผลิตผู้เรียนให้มีสมรรถนะตรงตามความต้องการของตลาดแรงงานและการพัฒนาประเทศ'}
+];
+const LET=['ก','ข','ค','ง'];
+const AVS=['🦊','🐼','🐯','🐸','🦄','🐙','🦉','🐧','🐳','🦖','🐱','🐵'];
+const COLS=['#FF6B5B','#FFC93C','#5BC0EB','#9BC53D','#C77DFF','#FF9F1C'];
+
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let sb, code=null, isAdmin=false, room=null, players=[], answers=[], me=null, busy=false, pickAv=AVS[0], pickCol=COLS[0], revealing=false, ch=null;
+const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+function init(){
+  if(SUPABASE_URL.includes('YOUR-PROJECT')){app.innerHTML='<div class="card"><h2>ยังไม่ได้ตั้งค่า Supabase</h2><p>เปิดไฟล์ index.html แล้วใส่ SUPABASE_URL และ SUPABASE_KEY ที่ต้น &lt;script&gt;</p></div>';return}
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const a=ls.get('qa_admin'), m=ls.get('qa_me');
+  if(a){code=a;isAdmin=true;start()}
+  else if(m){me=m;code=m.room_code;start()}
+  else home();
+}
+function home(joinErr){
+  app.innerHTML=`<h1>Classroom Quiz Arena</h1><p class="sub">ตอบคำถามพร้อมกันทั้งห้อง ใครไวและแม่นที่สุดชนะ</p>
+  <div class="card"><h2>เข้าร่วมเกม</h2>
+   <label>ชื่อของคุณ</label><input id="nm" maxlength="20" autocomplete="off">
+   <label>รหัสห้อง</label><input id="cd" inputmode="numeric" maxlength="4">
+   <label>เลือกตัวละคร</label><div class="row" style="margin:6px 0 12px">${AVS.map(a=>`<button class="av ${a===pickAv?'on':''}" data-av="${a}" aria-label="ตัวละคร ${a}">${a}</button>`).join('')}</div>
+   <label>เลือกสี</label><div class="row" style="margin:6px 0 16px">${COLS.map(c=>`<button class="sw ${c===pickCol?'on':''}" data-col="${c}" style="background:${c}" aria-label="สี ${c}"></button>`).join('')}</div>
+   <p id="err" style="color:#b3261e;margin:0 0 10px">${joinErr||''}</p>
+   <button class="big" id="join">เข้าห้อง</button></div>
+  <div class="card"><h2>สำหรับผู้ควบคุมเกม</h2><button class="big" id="mk">สร้างห้องใหม่</button></div>`;
+  document.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{pickAv=b.dataset.av;keep();home()});
+  document.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{pickCol=b.dataset.col;keep();home()});
+  function keep(){window._nm=$('#nm').value;window._cd=$('#cd').value}
+  if(window._nm)$('#nm').value=window._nm; if(window._cd)$('#cd').value=window._cd;
+  $('#join').onclick=join; $('#mk').onclick=mkRoom;
+}
+async function mkRoom(){
+  const c=String(Math.floor(1000+Math.random()*9000));
+  const {error}=await sb.from('rooms').insert({code:c});
+  if(error){alert('สร้างห้องไม่สำเร็จ: '+error.message);return}
+  code=c;isAdmin=true;ls.set('qa_admin',c);start();
+}
+async function join(){
+  const name=$('#nm').value.trim(), c=$('#cd').value.trim();
+  if(!name||c.length!==4){home('กรอกชื่อและรหัสห้อง 4 หลักให้ครบ');return}
+  const {data:r}=await sb.from('rooms').select('*').eq('code',c).maybeSingle();
+  if(!r){home('ไม่พบห้องนี้ ตรวจรหัสอีกครั้ง');return}
+  if(r.status!=='lobby'){home('เกมเริ่มไปแล้ว เข้าร่วมไม่ได้');return}
+  const {data,error}=await sb.from('players').insert({room_code:c,name,avatar:pickAv,color:pickCol}).select().single();
+  if(error){home(error.code==='23505'?'ชื่อนี้ถูกใช้แล้ว ลองชื่ออื่น':'เข้าห้องไม่สำเร็จ: '+error.message);return}
+  me=data;ls.set('qa_me',me);code=c;start();
+}
+function start(){
+  refresh();
+  setInterval(refresh,1500);
+  setInterval(tick,250);
+  ch=sb.channel('r'+code).on('postgres_changes',{event:'*',schema:'public'},()=>refresh()).subscribe();
+}
+async function refresh(){
+  const [r,p,a]=await Promise.all([
+    sb.from('rooms').select('*').eq('code',code).maybeSingle(),
+    sb.from('players').select('*').eq('room_code',code).order('created_at'),
+    sb.from('answers').select('*').eq('room_code',code)]);
+  if(!r.data){ls.set('qa_admin',null);ls.set('qa_me',null);location.reload();return}
+  const prev=room&&room.status+room.q_index;
+  room=r.data;players=p.data||[];answers=a.data||[];
+  if(!document.activeElement||document.activeElement.tagName!=='BUTTON'||true)render();
+}
+function left(){return room&&room.q_started_at?Math.max(0,TIME_LIMIT-(Date.now()-new Date(room.q_started_at))/1000):0}
+function tick(){
+  if(!room||room.status!=='question')return;
+  const l=left(), t=$('#tm'), b=$('#bar');
+  if(t)t.textContent=Math.ceil(l)+' วิ'; if(b)b.style.width=(l/TIME_LIMIT*100)+'%';
+  if(isAdmin&&l<=0&&!revealing)setStatus('reveal');
+}
+async function setStatus(s,extra){
+  revealing=(s==='reveal');
+  await sb.from('rooms').update({status:s,...extra}).eq('code',code);
+  await refresh();
+}
+function nextQ(){
+  const n=room.q_index+1;
+  if(n>=Q.length)return setStatus('finished');
+  revealing=false;
+  return setStatus('question',{q_index:n,q_started_at:new Date().toISOString()});
+}
+async function answer(i){
+  if(busy)return;busy=true;
+  const q=Q[room.q_index], ok=i===q.a, pts=ok?500+Math.round(500*left()/TIME_LIMIT):0;
+  const {data}=await sb.from('answers').insert({room_code:code,player_id:me.id,q_index:room.q_index,choice:i,correct:ok,points:pts}).select().single();
+  if(data)answers.push(data);
+  busy=false;render();
+}
+function scores(){
+  return players.map(p=>{
+    const a=answers.filter(x=>x.player_id===p.id), right=a.filter(x=>x.correct).length;
+    return {...p,pts:a.reduce((s,x)=>s+x.points,0),right,wrong:Q.length-right};
+  }).sort((x,y)=>y.pts-x.pts||y.right-x.right||x.name.localeCompare(y.name)).map((x,i)=>({...x,rank:i+1}));
+}
+function chip(p){return `<span class="chip" style="background:${p.color}">${p.avatar} ${esc(p.name)}</span>`}
+function board(full){
+  const s=scores();
+  return `<div class="wrap"><table><tr><th>อันดับ</th><th>ชื่อ</th><th class="n">คะแนน</th>${full?'<th class="n">ถูก</th><th class="n">ผิด</th>':''}</tr>
+  ${s.map(p=>`<tr class="${me&&p.id===me.id?'me':''}"><td>${p.rank}</td><td>${p.avatar} ${esc(p.name)}</td><td class="n">${p.pts}</td>${full?`<td class="n">${p.right}</td><td class="n">${p.wrong}</td>`:''}</tr>`).join('')}</table></div>`;
+}
+function podium(){
+  const s=scores(), g=i=>s[i]?`<div class="pod p${i+1}"><div class="e">${['🏆','🥈','🥉'][i]}</div><div class="n">${s[i].avatar} ${esc(s[i].name)}</div><div>${s[i].pts} คะแนน</div><div>${['ชนะเลิศ','รองชนะเลิศ','อันดับสาม'][i]}</div></div>`:'';
+  return `<div class="podium">${g(1)}${g(0)}${g(2)}</div>`;
+}
+function exportRows(){return scores().map(p=>({'อันดับ':p.rank,'ชื่อผู้เล่น':p.name,'คะแนนรวม':p.pts,'ตอบถูก':p.right,'ตอบผิด':p.wrong}))}
+function dlCSV(){
+  const r=exportRows(), h=Object.keys(r[0]||{});
+  const csv='\ufeff'+[h.join(',')].concat(r.map(o=>h.map(k=>'"'+String(o[k]).replace(/"/g,'""')+'"').join(','))).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`quiz-${code}.csv`;a.click();
+}
+function dlXLSX(){
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(exportRows()),'Scores');XLSX.writeFile(wb,`quiz-${code}.xlsx`);
+}
+function render(){
+  if(!room)return;
+  isAdmin?renderAdmin():renderPlayer();
+  bind();
+}
+function bind(){
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>answer(+b.dataset.a));
+  const on=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
+  on('go',nextQ);on('rv',()=>setStatus('reveal'));on('nx',nextQ);on('fin',()=>setStatus('finished'));
+  on('csv',dlCSV);on('xls',dlXLSX);
+  on('new',()=>{if(confirm('ปิดห้องนี้และกลับหน้าแรก?')){ls.set('qa_admin',null);location.reload()}});
+  on('leave',()=>{ls.set('qa_me',null);location.reload()});
+}
+function qHead(){return `<div class="meta"><span>ข้อ ${room.q_index+1} / ${Q.length}</span><span id="tm">${Math.ceil(left())} วิ</span></div><div class="bar"><i id="bar" style="width:${left()/TIME_LIMIT*100}%"></i></div>`}
+function renderAdmin(){
+  const s=room.status, q=Q[room.q_index];
+  let h=`<div class="meta"><span>ผู้ควบคุมเกม</span><span>${players.length} คนในห้อง</span></div>`;
+  if(s==='lobby')h+=`<p class="sub" style="margin-top:20px">ให้ผู้เล่นเปิดเว็บนี้แล้วกรอกรหัสห้อง</p><p class="code">${code}</p>
+   <div class="card"><h2>ผู้เล่นที่เข้าร่วม</h2><div class="chips">${players.map(chip).join('')||'<span>ยังไม่มีผู้เล่น</span>'}</div></div>
+   <button class="big" id="go" ${players.length?'':'disabled'}>เริ่มเกม</button>`;
+  else if(s==='question'||s==='reveal'){
+    const ans=answers.filter(a=>a.q_index===room.q_index), cnt=Q[0].o.map((_,i)=>ans.filter(a=>a.choice===i).length);
+    h+=(s==='question'?qHead():'')+`<div class="card"><p class="q">${esc(q.q)}</p>
+     ${q.o.map((o,i)=>`<div class="opt ${s==='reveal'?(i===q.a?'ok':''):''}" style="cursor:default">${LET[i]}. ${esc(o)}${s==='reveal'?` <b>(${cnt[i]} คน)</b>`:''}</div>`).join('')}
+     ${s==='reveal'?`<div class="exp"><b>เฉลย: ${LET[q.a]}</b><br>${esc(q.e)}</div>`:''}</div>
+     <p class="sub">ตอบแล้ว ${ans.length} / ${players.length} คน</p>
+     ${s==='question'?'<button class="big" id="rv">เฉลยคำตอบ</button>':`<div class="card">${board(false)}</div><button class="big" id="nx">${room.q_index+1<Q.length?'คำถามถัดไป':'จบเกมและดูผลคะแนน'}</button>`}
+     <p style="margin-top:14px"><button class="alt" id="fin">จบเกมตอนนี้</button></p>`;
+  } else h+=`<h1>FINAL LEADERBOARD</h1>${podium()}<div class="card"><h2>คะแนนผู้เล่นทั้งหมด</h2>${board(true)}
+     <div class="row" style="margin-top:14px"><button id="xls">ดาวน์โหลด Excel (.xlsx)</button><button class="alt" id="csv">ดาวน์โหลด CSV</button></div></div>
+     <button class="alt big" id="new">ปิดห้องและกลับหน้าแรก</button>`;
+  app.innerHTML=h;
+}
+function renderPlayer(){
+  const s=room.status, q=Q[room.q_index], mine=answers.find(a=>a.player_id===me.id&&a.q_index===room.q_index);
+  let h=`<div class="meta"><span>${me.avatar} ${esc(me.name)}</span><span>ห้อง ${code}</span></div>`;
+  if(s==='lobby')h+=`<div class="big-emoji" style="margin-top:40px">${me.avatar}</div><h1 style="text-align:center">เข้าห้องแล้ว</h1><p class="sub" style="text-align:center">รอผู้ควบคุมกดเริ่มเกม</p>
+    <div class="card"><div class="chips">${players.map(chip).join('')}</div></div><p style="text-align:center"><button class="alt" id="leave">ออกจากห้อง</button></p>`;
+  else if(s==='question'){
+    const over=left()<=0;
+    h+=qHead()+`<div class="card"><p class="q">${esc(q.q)}</p>${q.o.map((o,i)=>`<button class="opt ${mine&&mine.choice===i?'pick':''}" data-a="${i}" ${mine||over?'disabled':''}>${LET[i]}. ${esc(o)}</button>`).join('')}</div>
+     <p class="sub">${mine?'ส่งคำตอบแล้ว รอเฉลย':over?'หมดเวลา รอเฉลย':'เลือกคำตอบได้ 1 ครั้ง'}</p>`;
+  } else if(s==='reveal'){
+    h+=`<div class="card"><p class="q">${esc(q.q)}</p>${q.o.map((o,i)=>`<div class="opt ${i===q.a?'ok':(mine&&mine.choice===i?'no':'')}">${LET[i]}. ${esc(o)}</div>`).join('')}
+     <div class="exp"><b>เฉลย: ${LET[q.a]}</b><br>${esc(q.e)}</div></div>
+     <h2>${!mine?'ไม่ได้ตอบข้อนี้ (0 คะแนน)':mine.correct?'ถูกต้อง +'+mine.points+' คะแนน':'ยังไม่ถูก 0 คะแนน'}</h2><div class="card">${board(false)}</div><p class="sub">รอผู้ควบคุมเปิดคำถามถัดไป</p>`;
+  } else h+=`<h1>FINAL LEADERBOARD</h1>${podium()}<div class="card">${board(true)}</div><p style="text-align:center"><button id="leave">กลับหน้าแรก</button></p>`;
+  app.innerHTML=h;
+}
+init();
+</script>
+</body>
+</html>
